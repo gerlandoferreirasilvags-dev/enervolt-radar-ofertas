@@ -1,0 +1,37 @@
+name: Buscador Mercado Livre
+
+on:
+  schedule:
+    - cron: "0 * * * *" # Roda de hora em hora
+  workflow_dispatch:    # Permite rodar manualmente para testar
+
+permissions:
+  contents: write
+
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar dependências
+        run: pip install requests
+
+      - name: Executar buscador
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python buscador.py
+
+      - name: Salvar histórico de ofertas enviadas
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add historico.json || true
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Atualiza historico" && git push)
