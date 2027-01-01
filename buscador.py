@@ -9,14 +9,16 @@ TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 
 # ==========================================================
-# CONFIGURAÇÕES DO BUSCADOR (Edite do seu jeito!)
+# CONFIGURAÇÕES DO BUSCADOR
 # ==========================================================
-# Deixe vazio [] para receber TODAS as ofertas novas do feed,
-# ou coloque palavras para filtrar (ex.: ["multimetro", "parafusadeira", "inversor", "solar", "ferramenta"])
+# Deixa vazio [] para receber todas as ofertas novas,
+# ou adiciona palavras-chave para filtrar (ex.: ["multimetro", "parafusadeira", "inversor", "solar"])
 PALAVRAS_CHAVE = []
 MAX_POR_EXECUCAO = 5
 
 FEEDS = [
+    "https://www.pelando.com.br/rss/recentes",
+    "https://www.promobit.com.br/rss",
     "https://gatry.com/feed",
 ]
 
@@ -44,25 +46,38 @@ def limpar_html(texto):
 
 def buscar_ofertas_feed(url):
     headers = {
-        "User-Agent": "Mozilla/5.0 (compatible; EnervoltRadar/1.0)"
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/122.0.0.0 Safari/537.36"
+        ),
+        "Accept": "application/rss+xml, application/xml, text/xml;q=0.9, /;q=0.8",
     }
     resp = requests.get(url, headers=headers, timeout=20)
     resp.raise_for_status()
 
-    root = ET.fromstring(resp.content)
+    conteudo = resp.content.lstrip()
+    if not (conteudo.startswith(b"<?xml") or conteudo.startswith(b"<rss") or conteudo.startswith(b"<feed")):
+        print(f"Aviso: {url} não devolveu XML válido. A ignorar...")
+        return []
+
+    root = ET.fromstring(conteudo)
     ofertas = []
+
     for item in root.findall(".//item"):
         titulo = (item.findtext("title") or "").strip()
         link = (item.findtext("link") or "").strip()
         desc = limpar_html(item.findtext("description") or "")
         guid = (item.findtext("guid") or link or titulo).strip()
 
-        ofertas.append({
-            "id": guid,
-            "titulo": titulo,
-            "link": link,
-            "desc": desc[:250],
-        })
+        if titulo and link:
+            ofertas.append({
+                "id": guid,
+                "titulo": titulo,
+                "link": link,
+                "desc": desc[:250],
+            })
+
     return ofertas
 
 
@@ -97,8 +112,14 @@ def main():
         if enviados >= MAX_POR_EXECUCAO:
             break
 
-        print(f"Lendo feed: {feed_url}...")
-        ofertas = buscar_ofertas_feed(feed_url)
+        print(f"A ler feed: {feed_url}...")
+        try:
+            ofertas = buscar_ofertas_feed(feed_url)
+        except Exception as e:
+            print(f"Erro ao ler {feed_url}: {e}")
+            continue
+
+        print(f"Ofertas encontradas em {feed_url}: {len(ofertas)}")
 
         for o in ofertas:
             if enviados >= MAX_POR_EXECUCAO:
@@ -121,5 +142,5 @@ def main():
     print(f"Finalizado! Ofertas enviadas nesta rodada: {enviados}")
 
 
-if __name__ == "__main__":
+if _name_ == "_main_":
     main()
