@@ -142,5 +142,5 @@ def main():
     print(f"Finalizado! Ofertas enviadas nesta rodada: {enviados}")
 
 
-if _name_ == "_main_":
+if __name__ == "__main__":
     main()
